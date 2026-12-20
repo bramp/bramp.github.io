@@ -1,0 +1,10 @@
+# Public GitHub repositories that use the bramp.net Go vanity import path.
+# Format: <git_url> <directory_name>
+https://github.com/bramp/antlr4-grammars.git antlr4
+https://github.com/bramp/dataflow-art.git dataflow-art
+https://github.com/bramp/dsector.git dsector
+https://github.com/bramp/goredirects.git goredirects
+https://github.com/bramp/hilbert.git hilbert
+https://github.com/bramp/morebeam.git morebeam
+https://github.com/bramp/myip.git myip
+https://github.com/bramp/mysqldump2csv.git mysqldump2csv
