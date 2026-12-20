@@ -1,4 +1,4 @@
-.PHONY: all clean goredirects
+.PHONY: all clean goredirects sitemap test
 
 DOMAIN := bramp.net
 EXTERNAL_REPOS_DIR := external
@@ -6,11 +6,14 @@ REPOS_FILE := $(EXTERNAL_REPOS_DIR)/repos.txt
 OUT_DIR := public
 GOREDIRECTS_BIN := bin/goredirects
 
-all: $(OUT_DIR) goredirects
+all: $(OUT_DIR) sitemap goredirects
 
 $(OUT_DIR): index.html robots.txt
 	mkdir -p $(OUT_DIR)
 	cp index.html robots.txt $(OUT_DIR)/
+
+sitemap: $(OUT_DIR) sites.json scripts/generate_sitemap.py
+	python3 scripts/generate_sitemap.py --sites sites.json --output $(OUT_DIR)/sitemap.xml
 
 goredirects: $(OUT_DIR)
 	@mkdir -p $(EXTERNAL_REPOS_DIR) bin
@@ -23,6 +26,9 @@ goredirects: $(OUT_DIR)
 	done < $(REPOS_FILE)
 	cd $(EXTERNAL_REPOS_DIR)/goredirects && go build -o ../../$(GOREDIRECTS_BIN) .
 	./$(GOREDIRECTS_BIN) $(DOMAIN) $(EXTERNAL_REPOS_DIR) $(OUT_DIR)
+
+test:
+	python3 scripts/test_urls.py --sites sites.json --repos $(REPOS_FILE)
 
 clean:
 	rm -rf $(OUT_DIR) bin

@@ -1,0 +1,33 @@
+name: Test Live URLs
+
+on:
+  workflow_run:
+    workflows: ["Deploy to GitHub Pages"]
+    types: [completed]
+  schedule:
+    # Check all live URLs daily at 06:00 UTC.
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-urls:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Wait for CDN propagation after deploy
+        if: github.event_name == 'workflow_run'
+        run: sleep 20
+
+      - name: Verify live URLs, redirects, Go vanity imports, and sitemap
+        run: python3 scripts/test_urls.py --sites sites.json --repos external/repos.txt

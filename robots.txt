@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://bramp.net/sitemap.xml

@@ -1,0 +1,106 @@
+{
+  "domain": "bramp.net",
+  "github_user": "bramp",
+  "root_redirect": {
+    "status": 302,
+    "location": "https://blog.bramp.net/"
+  },
+  "legacy_blog_redirects": [
+    "/post/",
+    "/blog/",
+    "/tags/",
+    "/index.xml"
+  ],
+  "pages_sites": [
+    {
+      "repo": "avatar_builder",
+      "sitemap": true
+    },
+    {
+      "repo": "categories",
+      "sitemap": true
+    },
+    {
+      "repo": "christmas-tree",
+      "sitemap": true
+    },
+    {
+      "repo": "curriculum-vitae",
+      "sitemap": true
+    },
+    {
+      "repo": "cycladic",
+      "sitemap": true
+    },
+    {
+      "repo": "ffmpeg-cli-wrapper",
+      "sitemap": true
+    },
+    {
+      "repo": "fluid-rs",
+      "sitemap": true
+    },
+    {
+      "repo": "js-sequence-diagrams",
+      "sitemap": true
+    },
+    {
+      "repo": "js-sudoku",
+      "sitemap": true
+    },
+    {
+      "repo": "khan-index",
+      "sitemap": true
+    },
+    {
+      "repo": "mcu",
+      "sitemap": true,
+      "extra_paths": [
+        "film.html",
+        "all.html",
+        "disney.html",
+        "abc.html",
+        "netflix.html"
+      ]
+    },
+    {
+      "repo": "nodewii-talk",
+      "sitemap": true
+    },
+    {
+      "repo": "prob.js",
+      "sitemap": true
+    },
+    {
+      "repo": "procgen",
+      "sitemap": true
+    },
+    {
+      "repo": "rocsoc.org",
+      "sitemap": false
+    },
+    {
+      "repo": "smart-health-card-scanner",
+      "sitemap": true
+    },
+    {
+      "repo": "trivia-dash",
+      "sitemap": true
+    },
+    {
+      "repo": "unsafe",
+      "sitemap": true
+    }
+  ],
+  "custom_domains": [
+    "https://blog.bramp.net/",
+    "https://golu.bramp.net/",
+    "https://grid.bramp.net/",
+    "https://legocard.bramp.net/",
+    "https://dig.bramp.net/",
+    "https://projects.bramp.net/",
+    "https://mta-sts.bramp.net/.well-known/mta-sts.txt",
+    "https://www.ninaandandrew.com/",
+    "https://wordclock.me/"
+  ]
+}

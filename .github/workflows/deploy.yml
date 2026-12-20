@@ -29,6 +29,11 @@ jobs:
         with:
           go-version: stable
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Build site and Go vanity redirects
         run: make all
 
