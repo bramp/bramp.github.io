@@ -253,8 +253,18 @@ def run_checks(
                     )
                 )
 
-        # 5. Custom CNAME domains
-        for custom_url in config["custom_domains"]:
+        # 5. Projects directory & Custom CNAME domains
+        tasks.append(
+            pool.submit(
+                check_status_200,
+                "pages-site",
+                f"https://{domain}/projects/",
+                timeout,
+                retries,
+            )
+        )
+        for entry in config["custom_domains"]:
+            custom_url = entry["url"] if isinstance(entry, dict) else entry
             tasks.append(
                 pool.submit(
                     check_status_200, "custom-domain", custom_url, timeout, retries

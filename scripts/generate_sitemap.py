@@ -13,7 +13,7 @@ SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 
 def collect_urls(config: dict) -> list[str]:
     domain = config["domain"]
-    urls: list[str] = []
+    urls: list[str] = [f"https://{domain}/projects/"]
     for site in config["pages_sites"]:
         if not site.get("sitemap", True):
             continue

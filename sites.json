@@ -14,47 +14,80 @@
   "pages_sites": [
     {
       "repo": "avatar_builder",
-      "sitemap": true
+      "title": "Avatar Builder",
+      "description": "Flutter widget that renders avataaars-style cartoon avatars from customizable attributes using SVG.",
+      "sitemap": true,
+      "list": true
     },
     {
       "repo": "categories",
-      "sitemap": true
+      "title": "Categories",
+      "description": "Random category generator for party word games such as Scattergories and Word on the Street.",
+      "sitemap": true,
+      "list": true
     },
     {
       "repo": "christmas-tree",
-      "sitemap": true
+      "title": "Christmas Tree 3D",
+      "description": "Interactive 3D Christmas tree simulator and on-device markerless 3D LED mapper in TypeScript and Three.js.",
+      "sitemap": true,
+      "list": true
     },
     {
       "repo": "curriculum-vitae",
-      "sitemap": true
+      "title": "Curriculum Vitae",
+      "description": "Andrew Brampton's interactive HTML and printable Curriculum Vitae.",
+      "sitemap": true,
+      "list": true
     },
     {
       "repo": "cycladic",
-      "sitemap": true
+      "title": "Cycladic Figurines",
+      "description": "Interactive guide exploring the evolution of Aegean Cycladic marble figurines across twelve centuries.",
+      "sitemap": true,
+      "list": true
     },
     {
       "repo": "ffmpeg-cli-wrapper",
-      "sitemap": true
+      "title": "FFmpeg CLI Wrapper",
+      "description": "API documentation for the Java fluent wrapper around the FFmpeg command-line tool.",
+      "sitemap": true,
+      "list": true
     },
     {
       "repo": "fluid-rs",
-      "sitemap": true
+      "title": "fluid-rs",
+      "description": "Real-time, GPU-accelerated 2D Eulerian incompressible fluid simulator written in Rust, wgpu, and WebAssembly.",
+      "sitemap": true,
+      "list": true
     },
     {
       "repo": "js-sequence-diagrams",
-      "sitemap": true
+      "title": "js-sequence-diagrams",
+      "description": "Turns simple text descriptions into hand-drawn or clean SVG UML sequence diagrams in the browser.",
+      "sitemap": true,
+      "list": true
     },
     {
       "repo": "js-sudoku",
-      "sitemap": true
+      "title": "js-sudoku",
+      "description": "JavaScript Sudoku solver using computer vision to extract puzzles directly from images.",
+      "sitemap": true,
+      "list": true
     },
     {
       "repo": "khan-index",
-      "sitemap": true
+      "title": "Khan Academy Index",
+      "description": "Browsable index of Khan Academy topics and lessons.",
+      "sitemap": true,
+      "list": true
     },
     {
       "repo": "mcu",
+      "title": "MCU Character Timelines",
+      "description": "Interactive narrative-chart visualizations showing how Marvel Cinematic Universe characters cross between films and TV series.",
       "sitemap": true,
+      "list": true,
       "extra_paths": [
         "film.html",
         "all.html",
@@ -65,42 +98,113 @@
     },
     {
       "repo": "nodewii-talk",
-      "sitemap": true
+      "title": "NodeWii Talk",
+      "description": "Slides from a talk on Node.js, WebSockets, and Nintendo Wiimote integration at NodeDC and NationJS.",
+      "sitemap": true,
+      "list": true
     },
     {
       "repo": "prob.js",
-      "sitemap": true
+      "title": "Prob.js",
+      "description": "Interactive demo for generating random numbers from uniform, normal, exponential, log-normal, Poisson, and Zipf distributions.",
+      "sitemap": true,
+      "list": true
     },
     {
       "repo": "procgen",
-      "sitemap": true
+      "title": "Procgen",
+      "description": "Interactive Flutter showcase of procedural generation algorithms.",
+      "sitemap": true,
+      "list": true
     },
     {
       "repo": "rocsoc.org",
-      "sitemap": false
+      "title": "rocsoc.org",
+      "description": "Archive of the Lancaster University Rock Society website.",
+      "sitemap": false,
+      "list": false
     },
     {
       "repo": "smart-health-card-scanner",
-      "sitemap": true
+      "title": "SMART Health Card Scanner",
+      "description": "Client-side QR code scanner and verifier for SMART Health Cards.",
+      "sitemap": true,
+      "list": true
+    },
+    {
+      "repo": "smcgov",
+      "title": "San Mateo County Health Inspections",
+      "description": "Unofficial interactive map of San Mateo County restaurant health inspection results.",
+      "sitemap": true,
+      "list": true
     },
     {
       "repo": "trivia-dash",
-      "sitemap": true
+      "title": "Trivia Dash",
+      "description": "Fast-paced multiple-choice trivia game built with Godot 4 and GDScript.",
+      "sitemap": true,
+      "list": true
     },
     {
       "repo": "unsafe",
-      "sitemap": true
+      "title": "unsafe",
+      "description": "JavaDocs for helper classes exploring sun.misc.Unsafe and off-heap memory layouts in Java.",
+      "sitemap": true,
+      "list": true
     }
   ],
   "custom_domains": [
-    "https://blog.bramp.net/",
-    "https://golu.bramp.net/",
-    "https://grid.bramp.net/",
-    "https://legocard.bramp.net/",
-    "https://dig.bramp.net/",
-    "https://projects.bramp.net/",
-    "https://mta-sts.bramp.net/.well-known/mta-sts.txt",
-    "https://www.ninaandandrew.com/",
-    "https://wordclock.me/"
+    {
+      "url": "https://blog.bramp.net/",
+      "repo": "blog",
+      "title": "bramp.net Blog",
+      "description": "Andrew Brampton's tech blog.",
+      "list": false
+    },
+    {
+      "url": "https://dig.bramp.net/",
+      "repo": "rustdns",
+      "title": "dig.bramp.net (rustdns)",
+      "description": "Web DNS lookup client powered by rustdns.",
+      "list": true
+    },
+    {
+      "url": "https://golu.bramp.net/",
+      "repo": "golu",
+      "title": "Golu",
+      "description": "Interactive Golu trivia game.",
+      "list": true
+    },
+    {
+      "url": "https://grid.bramp.net/",
+      "repo": "grids",
+      "title": "Grids",
+      "description": "A collection of grid-based logic puzzles.",
+      "list": true
+    },
+    {
+      "url": "https://legocard.bramp.net/",
+      "repo": "legocard",
+      "title": "Brick Nook",
+      "description": "Mobile-first showcase and NFC/QR collectible info cards for a personal Lego collection.",
+      "list": true
+    },
+    {
+      "url": "https://wordclock.me/",
+      "repo": "wordclock",
+      "title": "Wordclock",
+      "description": "Web clone of the QLOCKTWO word clock.",
+      "list": true
+    },
+    {
+      "url": "https://mta-sts.bramp.net/.well-known/mta-sts.txt",
+      "repo": "mta-sts.bramp.net",
+      "list": false
+    },
+    {
+      "url": "https://www.ninaandandrew.com/",
+      "repo": "ninaandandrew.com",
+      "list": false
+    }
   ]
 }
