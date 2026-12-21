@@ -53,8 +53,7 @@
       "title": "FFmpeg CLI Wrapper",
       "description": "API documentation for the Java fluent wrapper around the FFmpeg command-line tool.",
       "sitemap": true,
-      "list": true,
-      "analytics": false
+      "list": true
     },
     {
       "repo": "fluid-rs",
@@ -68,7 +67,8 @@
       "title": "js-sequence-diagrams",
       "description": "Turns simple text descriptions into hand-drawn or clean SVG UML sequence diagrams in the browser.",
       "sitemap": true,
-      "list": true
+      "list": true,
+      "analytics": "G-5BXJXV0Q4M"
     },
     {
       "repo": "js-sudoku",
