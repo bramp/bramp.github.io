@@ -1,6 +1,7 @@
 {
   "domain": "bramp.net",
   "github_user": "bramp",
+  "google_analytics": "G-8L223FGX0D",
   "root_redirect": {
     "status": 302,
     "location": "https://blog.bramp.net/"
@@ -52,7 +53,8 @@
       "title": "FFmpeg CLI Wrapper",
       "description": "API documentation for the Java fluent wrapper around the FFmpeg command-line tool.",
       "sitemap": true,
-      "list": true
+      "list": true,
+      "analytics": false
     },
     {
       "repo": "fluid-rs",
@@ -88,6 +90,7 @@
       "description": "Interactive narrative-chart visualizations showing how Marvel Cinematic Universe characters cross between films and TV series.",
       "sitemap": true,
       "list": true,
+      "analytics": "GTM-KJXQ9QT5",
       "extra_paths": [
         "film.html",
         "all.html",
@@ -122,14 +125,16 @@
       "title": "rocsoc.org",
       "description": "Archive of the Lancaster University Rock Society website.",
       "sitemap": false,
-      "list": false
+      "list": false,
+      "analytics": false
     },
     {
       "repo": "smart-health-card-scanner",
       "title": "SMART Health Card Scanner",
       "description": "Client-side QR code scanner and verifier for SMART Health Cards.",
       "sitemap": true,
-      "list": true
+      "list": true,
+      "analytics": "G-X224MX2W0K"
     },
     {
       "repo": "smcgov",
@@ -150,7 +155,8 @@
       "title": "unsafe",
       "description": "JavaDocs for helper classes exploring sun.misc.Unsafe and off-heap memory layouts in Java.",
       "sitemap": true,
-      "list": true
+      "list": true,
+      "analytics": false
     }
   ],
   "custom_domains": [

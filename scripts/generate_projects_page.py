@@ -61,6 +61,20 @@ def generate_projects_page(
     config = json.loads(sites_path.read_text(encoding="utf-8"))
     domain: str = config["domain"]
     github_user: str = config["github_user"]
+    ga_id: str | None = config.get("google_analytics")
+
+    analytics_html = ""
+    if ga_id:
+        esc_ga_id = html.escape(ga_id, quote=True)
+        analytics_html = f"""
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id={esc_ga_id}"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() {{ dataLayer.push(arguments); }}
+    gtag('js', new Date());
+    gtag('config', '{esc_ga_id}', {{ content_group: 'projects' }});
+  </script>"""
 
     project_cards: list[str] = []
     for site in config["pages_sites"]:
@@ -112,7 +126,7 @@ def generate_projects_page(
   <meta name="color-scheme" content="light dark">
   <title>Projects — {html.escape(domain)}</title>
   <meta name="description" content="Directory of interactive web apps, demos, and tools by Andrew Brampton hosted on {html.escape(domain)}.">
-  <link rel="canonical" href="https://{html.escape(domain)}/projects/">
+  <link rel="canonical" href="https://{html.escape(domain)}/projects/">{analytics_html}
   <style>
     :root {{
       --bg-light: #f8fafc;

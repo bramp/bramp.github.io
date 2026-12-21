@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 import urllib.error
@@ -17,6 +18,10 @@ from pathlib import Path
 from generate_sitemap import SITEMAP_NS, collect_urls
 
 USER_AGENT = "bramp.github.io-url-checker/1.0"
+MAX_BODY_BYTES = 262144
+_UA_RE = re.compile(r"\bUA-\d+-\d+\b")
+_GA4_RE = re.compile(r"\bG-[A-Z0-9]{6,15}\b")
+_GTM_RE = re.compile(r"\bGTM-[A-Z0-9]{5,12}\b")
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -45,7 +50,7 @@ def _fetch_no_redirect(
         )
         try:
             with _OPENER_NO_REDIRECT.open(req, timeout=timeout) as resp:
-                body = resp.read(65536).decode("utf-8", errors="ignore")
+                body = resp.read(MAX_BODY_BYTES).decode("utf-8", errors="ignore")
                 return resp.status, None, body
         except urllib.error.HTTPError as err:
             return err.code, err.headers.get("Location"), ""
@@ -64,7 +69,7 @@ def _fetch_follow(url: str, timeout: float, retries: int) -> tuple[int | None, s
         )
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
-                body = resp.read(65536).decode("utf-8", errors="ignore")
+                body = resp.read(MAX_BODY_BYTES).decode("utf-8", errors="ignore")
                 return resp.status, resp.geturl(), body
         except urllib.error.HTTPError as err:
             return err.code, err.geturl(), ""
@@ -119,6 +124,99 @@ def check_status_200(
     if not ok:
         detail += " (expected 200)"
     return CheckResult(category, url, ok, detail)
+
+
+def check_analytics(
+    url: str,
+    body: str,
+    expected_id: str | bool,
+    expected_content_group: str | None,
+    default_ga_id: str | None,
+) -> CheckResult:
+    if expected_id is False:
+        return CheckResult("analytics", url, True, "exempt")
+
+    if not isinstance(expected_id, str) or not expected_id:
+        return CheckResult("analytics", url, False, f"invalid analytics config: {expected_id!r}")
+
+    found_ua = sorted(set(_UA_RE.findall(body)))
+    found_ga4 = sorted(set(_GA4_RE.findall(body)))
+    found_gtm = sorted(set(_GTM_RE.findall(body)))
+    issues: list[str] = []
+
+    if found_ua:
+        issues.append(f"legacy UA={found_ua}")
+
+    if expected_id.startswith("G-"):
+        gtag_src = f"googletagmanager.com/gtag/js?id={expected_id}"
+        if gtag_src not in body:
+            issues.append(f"missing gtag.js ({expected_id})")
+        config_pat = re.compile(
+            rf"""['"]config['"]\s*,\s*['"]{re.escape(expected_id)}['"]"""
+        )
+        if not config_pat.search(body):
+            issues.append(f"missing config call for {expected_id}")
+        if expected_id == default_ga_id and expected_content_group:
+            group_pat = re.compile(
+                rf"""['"]?content_group['"]?\s*:\s*['"]{re.escape(expected_content_group)}['"]"""
+            )
+            if not group_pat.search(body):
+                issues.append(f"missing content_group '{expected_content_group}'")
+    elif expected_id.startswith("GTM-"):
+        if "googletagmanager.com/gtm.js" not in body:
+            issues.append("missing gtm.js")
+        if expected_id not in body:
+            issues.append(f"missing GTM container {expected_id}")
+    else:
+        issues.append(f"unsupported analytics ID format: {expected_id}")
+
+    if not issues:
+        extra = (
+            f" (content_group={expected_content_group})"
+            if expected_id == default_ga_id and expected_content_group
+            else ""
+        )
+        return CheckResult("analytics", url, True, f"{expected_id} OK{extra}")
+
+    found_parts = []
+    if found_ga4:
+        found_parts.append(f"GA4={found_ga4}")
+    if found_gtm:
+        found_parts.append(f"GTM={found_gtm}")
+    if found_ua:
+        found_parts.append(f"UA={found_ua}")
+    found_summary = ", ".join(found_parts) if found_parts else "no Google Analytics tag found"
+    return CheckResult(
+        "analytics", url, False, f"{'; '.join(issues)} [found: {found_summary}]"
+    )
+
+
+def check_page_and_analytics(
+    category: str,
+    url: str,
+    timeout: float,
+    retries: int,
+    expected_id: str | bool | None,
+    expected_content_group: str | None,
+    default_ga_id: str | None,
+) -> list[CheckResult]:
+    code, location, body = _fetch_no_redirect(url, timeout, retries)
+    ok = code == 200
+    detail = f"{code}" + (f" -> {location}" if location else "")
+    if not ok:
+        detail += " (expected 200)"
+    results = [CheckResult(category, url, ok, detail)]
+
+    if expected_id is False:
+        results.append(CheckResult("analytics", url, True, "exempt"))
+    elif ok and expected_id is not None:
+        results.append(
+            check_analytics(url, body, expected_id, expected_content_group, default_ga_id)
+        )
+    elif not ok and expected_id is not None:
+        results.append(CheckResult("analytics", url, False, f"skipped (HTTP {code})"))
+
+    return results
 
 
 def check_go_vanity(
@@ -187,6 +285,7 @@ def run_checks(
     config = json.loads(sites_path.read_text(encoding="utf-8"))
     domain: str = config["domain"]
     github_user: str = config["github_user"]
+    default_ga_id: str | None = config.get("google_analytics")
     expected_sitemap_urls = collect_urls(config)
 
     tasks = []
@@ -229,13 +328,17 @@ def run_checks(
         # 4. Migrated GitHub Pages sites + bramp.github.io 301 redirects
         for site in config["pages_sites"]:
             repo = site["repo"]
+            expected_analytics = site.get("analytics", default_ga_id)
             tasks.append(
                 pool.submit(
-                    check_status_200,
+                    check_page_and_analytics,
                     "pages-site",
                     f"https://{domain}/{repo}/",
                     timeout,
                     retries,
+                    expected_analytics,
+                    repo,
+                    default_ga_id,
                 )
             )
             tasks.append(
@@ -253,22 +356,28 @@ def run_checks(
             for extra in site.get("extra_paths", []):
                 tasks.append(
                     pool.submit(
-                        check_status_200,
+                        check_page_and_analytics,
                         "pages-subpage",
                         f"https://{domain}/{repo}/{extra.lstrip('/')}",
                         timeout,
                         retries,
+                        expected_analytics,
+                        repo,
+                        default_ga_id,
                     )
                 )
 
         # 5. Projects directory & Custom CNAME domains
         tasks.append(
             pool.submit(
-                check_status_200,
+                check_page_and_analytics,
                 "pages-site",
                 f"https://{domain}/projects/",
                 timeout,
                 retries,
+                default_ga_id,
+                "projects",
+                default_ga_id,
             )
         )
         for entry in config["custom_domains"]:
@@ -297,7 +406,13 @@ def run_checks(
             )
         )
 
-        results = [f.result() for f in as_completed(tasks)]
+        results: list[CheckResult] = []
+        for future in as_completed(tasks):
+            item = future.result()
+            if isinstance(item, list):
+                results.extend(item)
+            else:
+                results.append(item)
 
     results.sort(key=lambda r: (r.category, r.label))
     failures = [r for r in results if not r.ok]
