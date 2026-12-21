@@ -8,9 +8,10 @@ GOREDIRECTS_BIN := bin/goredirects
 
 all: $(OUT_DIR) projects sitemap goredirects
 
-$(OUT_DIR): index.html robots.txt
-	mkdir -p $(OUT_DIR)
-	cp index.html robots.txt $(OUT_DIR)/
+$(OUT_DIR): index.html robots.txt keybase.txt BingSiteAuth.xml favicon.ico
+	mkdir -p $(OUT_DIR)/.well-known
+	cp index.html robots.txt keybase.txt BingSiteAuth.xml favicon.ico $(OUT_DIR)/
+	cp keybase.txt $(OUT_DIR)/.well-known/keybase.txt
 
 projects: $(OUT_DIR) sites.json $(REPOS_FILE) scripts/generate_projects_page.py
 	python3 scripts/generate_projects_page.py --sites sites.json --repos $(REPOS_FILE) --output $(OUT_DIR)/projects/index.html

@@ -135,6 +135,14 @@ def check_go_vanity(
     return CheckResult("go-vanity", url, ok, detail)
 
 
+def check_keybase(domain: str, timeout: float, retries: int) -> CheckResult:
+    url = f"https://{domain}/keybase.txt"
+    code, location, body = _fetch_no_redirect(url, timeout, retries)
+    ok = code == 200 and "https://keybase.io/bramp" in body and "BEGIN PGP MESSAGE" in body
+    detail = "200 keybase proof valid" if ok else f"{code} ({location}) missing keybase proof"
+    return CheckResult("verification", url, ok, detail)
+
+
 def check_robots(domain: str, timeout: float, retries: int) -> CheckResult:
     url = f"https://{domain}/robots.txt"
     code, location, body = _fetch_no_redirect(url, timeout, retries)
@@ -271,11 +279,21 @@ def run_checks(
                 )
             )
 
-        # 6. SEO: robots.txt and sitemap.xml
+        # 6. SEO & Verification: robots.txt, sitemap.xml, keybase.txt, BingSiteAuth.xml
         tasks.append(pool.submit(check_robots, domain, timeout, retries))
         tasks.append(
             pool.submit(
                 check_sitemap, domain, expected_sitemap_urls, timeout, retries
+            )
+        )
+        tasks.append(pool.submit(check_keybase, domain, timeout, retries))
+        tasks.append(
+            pool.submit(
+                check_status_200,
+                "verification",
+                f"https://{domain}/BingSiteAuth.xml",
+                timeout,
+                retries,
             )
         )
 
