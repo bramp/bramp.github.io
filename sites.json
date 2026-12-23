@@ -75,14 +75,16 @@
       "title": "js-sudoku",
       "description": "JavaScript Sudoku solver using computer vision to extract puzzles directly from images.",
       "sitemap": true,
-      "list": true
+      "list": true,
+      "analytics": false
     },
     {
       "repo": "khan-index",
       "title": "Khan Academy Index",
       "description": "Browsable index of Khan Academy topics and lessons.",
       "sitemap": true,
-      "list": true
+      "list": true,
+      "analytics": false
     },
     {
       "repo": "mcu",
