@@ -2,6 +2,16 @@
 
 GitHub Pages user site for `bramp`, serving as the apex custom domain (`bramp.net`) so all project sites without their own `CNAME` are automatically served at `https://bramp.net/<repo_name>/`.
 
+by Andrew Brampton ([bramp.net](https://bramp.net)) (c) 2026
+
+[!["Buy Me A Coffee"](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://www.buymeacoffee.com/bramp)
+
+[![Test](https://github.com/bramp/bramp.github.io/actions/workflows/test.yml/badge.svg)](https://github.com/bramp/bramp.github.io/actions/workflows/test.yml)
+[![Deploy to GitHub Pages](https://github.com/bramp/bramp.github.io/actions/workflows/deploy.yml/badge.svg)](https://github.com/bramp/bramp.github.io/actions/workflows/deploy.yml)
+[![Test Live URLs](https://github.com/bramp/bramp.github.io/actions/workflows/test-urls.yml/badge.svg)](https://github.com/bramp/bramp.github.io/actions/workflows/test-urls.yml)
+
+---
+
 ## What this site serves
 
 - `/` — Fallback redirect to `https://blog.bramp.net/` (Cloudflare also redirects exact `/` at the edge).
