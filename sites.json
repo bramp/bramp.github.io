@@ -63,6 +63,21 @@
       "list": true
     },
     {
+      "repo": "game-design-research",
+      "title": "Video Game Design Research",
+      "description": "Source-cited research monographs analyzing video game genres, historical lineages, walkthrough-grounded case studies, and indie publishing strategy.",
+      "sitemap": true,
+      "list": true,
+      "extra_paths": [
+        "indie-marketing-publishing/",
+        "point-and-click/",
+        "point-and-click/scorecard.html",
+        "top-down-racing/",
+        "squad-tactics-shmup/",
+        "deduction-and-metroidbrainias/"
+      ]
+    },
+    {
       "repo": "js-sequence-diagrams",
       "title": "js-sequence-diagrams",
       "description": "Turns simple text descriptions into hand-drawn or clean SVG UML sequence diagrams in the browser.",
