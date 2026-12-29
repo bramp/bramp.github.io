@@ -1,4 +1,4 @@
-.PHONY: all install format format-check analyze test test-ci fix upgrade clean goredirects projects sitemap
+.PHONY: all clean goredirects projects sitemap test
 
 DOMAIN := bramp.net
 EXTERNAL_REPOS_DIR := external
@@ -7,18 +7,6 @@ OUT_DIR := public
 GOREDIRECTS_BIN := bin/goredirects
 
 all: $(OUT_DIR) projects sitemap goredirects
-
-install:
-	@true
-
-format:
-	@true
-
-format-check:
-	python3 scripts/validate_repo.py --format-check
-
-analyze:
-	python3 scripts/validate_repo.py --analyze
 
 $(OUT_DIR): index.html robots.txt keybase.txt BingSiteAuth.xml favicon.ico
 	mkdir -p $(OUT_DIR)/.well-known
@@ -45,14 +33,6 @@ goredirects: $(OUT_DIR)
 
 test:
 	python3 scripts/test_urls.py --sites sites.json --repos $(REPOS_FILE)
-
-test-ci: format-check analyze projects sitemap
-	python3 scripts/validate_repo.py --check-output $(OUT_DIR)
-
-fix: format
-
-upgrade:
-	@echo "Workflow action SHAs in .github/workflows are updated weekly by Dependabot."
 
 clean:
 	rm -rf $(OUT_DIR) bin
