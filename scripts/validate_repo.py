@@ -19,7 +19,12 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
-from generate_sitemap import SITEMAP_NS, collect_urls
+from generate_sitemap import (
+    PROJECTS_SITEMAP_FILENAME,
+    SITEMAP_NS,
+    collect_project_urls,
+    collect_sitemap_index_urls,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LINE_ENDING_EXTS = {".md", ".json", ".py", ".yml", ".yaml", ".html", ".txt"}
@@ -121,8 +126,30 @@ def check_workflows(wf_dir: Path) -> tuple[int, list[str]]:
     return len(wf_files), errors
 
 
+def _check_xml_locs(
+    xml_path: Path, expected_root_tag: str, loc_xpath: str, expected_urls: list[str]
+) -> tuple[int, list[str]]:
+    if not xml_path.is_file():
+        return 0, [f"{xml_path}: missing generated XML file"]
+    try:
+        root = ET.parse(xml_path).getroot()
+    except ET.ParseError as exc:
+        return 0, [f"{xml_path}: invalid XML ({exc})"]
+    if root.tag != f"{{{SITEMAP_NS}}}{expected_root_tag}":
+        return 0, [f"{xml_path}: expected root tag <{expected_root_tag}>, got {root.tag!r}"]
+    found = [el.text.strip() for el in root.findall(loc_xpath) if el.text]
+    missing = sorted(set(expected_urls) - set(found))
+    extra = sorted(set(found) - set(expected_urls))
+    errs: list[str] = []
+    if len(found) != len(set(found)):
+        errs.append(f"{xml_path}: contains duplicate <loc> entries")
+    if missing or extra:
+        errs.append(f"{xml_path}: URL mismatch (missing={missing}, extra={extra})")
+    return len(found), errs
+
+
 def check_output(out_dir: Path, sites_path: Path) -> tuple[int, list[str]]:
-    """Verify generated projects page and sitemap.xml match sites.json."""
+    """Verify generated projects page, sitemap.xml index, and sitemap-projects.xml."""
     config, errors = load_sites_config(sites_path)
     if config is None:
         return 0, errors
@@ -131,27 +158,20 @@ def check_output(out_dir: Path, sites_path: Path) -> tuple[int, list[str]]:
     if not proj_path.is_file() or proj_path.stat().st_size == 0:
         errors.append(f"{proj_path}: missing or empty generated projects page")
 
-    sitemap_path = out_dir / "sitemap.xml"
-    url_count = 0
-    if not sitemap_path.is_file():
-        errors.append(f"{sitemap_path}: missing generated sitemap.xml")
-    else:
-        try:
-            root = ET.parse(sitemap_path).getroot()
-        except ET.ParseError as exc:
-            errors.append(f"{sitemap_path}: invalid XML ({exc})")
-        else:
-            found = [
-                el.text.strip()
-                for el in root.findall(f"{{{SITEMAP_NS}}}url/{{{SITEMAP_NS}}}loc")
-                if el.text
-            ]
-            expected = collect_urls(config)
-            url_count = len(found)
-            missing = sorted(set(expected) - set(found))
-            extra = sorted(set(found) - set(expected))
-            if missing or extra:
-                errors.append(f"{sitemap_path}: URL mismatch (missing={missing}, extra={extra})")
+    _, idx_errors = _check_xml_locs(
+        out_dir / "sitemap.xml",
+        "sitemapindex",
+        f"{{{SITEMAP_NS}}}sitemap/{{{SITEMAP_NS}}}loc",
+        collect_sitemap_index_urls(config),
+    )
+    url_count, proj_errors = _check_xml_locs(
+        out_dir / PROJECTS_SITEMAP_FILENAME,
+        "urlset",
+        f"{{{SITEMAP_NS}}}url/{{{SITEMAP_NS}}}loc",
+        collect_project_urls(config),
+    )
+    errors.extend(idx_errors)
+    errors.extend(proj_errors)
     return url_count, errors
 
 
