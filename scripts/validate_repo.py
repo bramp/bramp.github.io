@@ -62,6 +62,38 @@ def load_sites_config(sites_path: Path) -> tuple[dict[str, Any] | None, list[str
     missing = [key for key in REQUIRED_SITES_KEYS if key not in data]
     if missing:
         return None, [f"{sites_path.name}: missing required keys: {', '.join(missing)}"]
+    errors: list[str] = []
+    pages_sites = data.get("pages_sites")
+    if not isinstance(pages_sites, list):
+        return None, [f"{sites_path.name}: 'pages_sites' must be a list"]
+    seen_repos: set[str] = set()
+    for idx, site in enumerate(pages_sites):
+        if not isinstance(site, dict):
+            errors.append(f"{sites_path.name}: pages_sites[{idx}] must be an object")
+            continue
+        repo = site.get("repo")
+        if not isinstance(repo, str) or not repo.strip():
+            errors.append(f"{sites_path.name}: pages_sites[{idx}] missing valid 'repo'")
+            continue
+        if repo in seen_repos:
+            errors.append(f"{sites_path.name}: duplicate repo '{repo}' in pages_sites")
+        seen_repos.add(repo)
+        has_sitemap_path = False
+        if "sitemap_path" in site and site["sitemap_path"] is not None:
+            sitemap_path = site["sitemap_path"]
+            if not isinstance(sitemap_path, str) or not sitemap_path.strip():
+                errors.append(
+                    f"{sites_path.name}: '{repo}' has invalid 'sitemap_path' (must be non-empty string)"
+                )
+            else:
+                has_sitemap_path = True
+        extra_paths = site.get("extra_paths")
+        if has_sitemap_path and extra_paths:
+            errors.append(
+                f"{sites_path.name}: '{repo}' cannot specify both 'sitemap_path' and non-empty 'extra_paths'"
+            )
+    if errors:
+        return None, errors
     return data, []
 
 
@@ -157,6 +189,43 @@ def check_output(out_dir: Path, sites_path: Path) -> tuple[int, list[str]]:
     proj_path = out_dir / "projects" / "index.html"
     if not proj_path.is_file() or proj_path.stat().st_size == 0:
         errors.append(f"{proj_path}: missing or empty generated projects page")
+    else:
+        domain = config["domain"]
+        expected_canonical = f"https://{domain}/projects/"
+        proj_html = proj_path.read_text(encoding="utf-8")
+        if f'<link rel="canonical" href="{expected_canonical}">' not in proj_html:
+            errors.append(f"{proj_path}: missing canonical link for {expected_canonical}")
+        for label, needle in (
+            ("meta description", '<meta name="description"'),
+            ("og:title", 'property="og:title"'),
+            ("og:description", 'property="og:description"'),
+            ("og:url", 'property="og:url"'),
+            ("twitter:card", 'name="twitter:card"'),
+        ):
+            if needle not in proj_html:
+                errors.append(f"{proj_path}: missing {label}")
+        ld_match = re.search(
+            r"""<script[^>]+type=['"]application/ld\+json['"][^>]*>(.*?)</script>""",
+            proj_html,
+            re.IGNORECASE | re.DOTALL,
+        )
+        if not ld_match:
+            errors.append(f"{proj_path}: missing JSON-LD script block")
+        else:
+            try:
+                ld_data = json.loads(ld_match.group(1))
+            except json.JSONDecodeError as exc:
+                errors.append(f"{proj_path}: invalid JSON-LD ({exc})")
+            else:
+                if (
+                    not isinstance(ld_data, dict)
+                    or ld_data.get("@context") != "https://schema.org"
+                    or not isinstance(ld_data.get("@graph"), list)
+                    or not ld_data["@graph"]
+                ):
+                    errors.append(
+                        f"{proj_path}: JSON-LD must have @context='https://schema.org' and non-empty @graph"
+                    )
 
     _, idx_errors = _check_xml_locs(
         out_dir / "sitemap.xml",

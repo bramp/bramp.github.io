@@ -29,6 +29,13 @@ MAX_SITEMAP_BYTES = 4 * 1024 * 1024
 _UA_RE = re.compile(r"\bUA-\d+-\d+\b")
 _GA4_RE = re.compile(r"\bG-[A-Z0-9]{6,15}\b")
 _GTM_RE = re.compile(r"\bGTM-[A-Z0-9]{5,12}\b")
+_W3C_DATETIME_RE = re.compile(
+    r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?$"
+)
+_JSON_LD_RE = re.compile(
+    r"""<script[^>]+type=['"]application/ld\+json['"][^>]*>(.*?)</script>""",
+    re.IGNORECASE | re.DOTALL,
+)
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -198,6 +205,42 @@ def check_analytics(
     )
 
 
+def check_projects_seo(url: str, body: str) -> CheckResult:
+    issues: list[str] = []
+    canonical_pat = re.compile(
+        rf"""<link[^>]+rel=['"]canonical['"][^>]+href=['"]{re.escape(url)}['"]|<link[^>]+href=['"]{re.escape(url)}['"][^>]+rel=['"]canonical['"]""",
+        re.IGNORECASE,
+    )
+    if not canonical_pat.search(body):
+        issues.append(f"missing canonical ({url})")
+    if not re.search(r"""<meta[^>]+name=['"]description['"]""", body, re.IGNORECASE):
+        issues.append("missing meta description")
+    for prop in ("og:title", "og:description", "og:url"):
+        if not re.search(rf"""property=['"]{re.escape(prop)}['"]""", body, re.IGNORECASE):
+            issues.append(f"missing {prop}")
+    if not re.search(r"""name=['"]twitter:card['"]""", body, re.IGNORECASE):
+        issues.append("missing twitter:card")
+    ld_match = _JSON_LD_RE.search(body)
+    if not ld_match:
+        issues.append("missing JSON-LD")
+    else:
+        try:
+            ld_data = json.loads(ld_match.group(1))
+        except json.JSONDecodeError as err:
+            issues.append(f"invalid JSON-LD ({err})")
+        else:
+            if (
+                not isinstance(ld_data, dict)
+                or ld_data.get("@context") != "https://schema.org"
+                or not isinstance(ld_data.get("@graph"), list)
+                or not ld_data["@graph"]
+            ):
+                issues.append("JSON-LD missing schema.org @graph")
+    if issues:
+        return CheckResult("seo", url, False, "; ".join(issues))
+    return CheckResult("seo", url, True, "200 canonical, meta, OG, Twitter, JSON-LD OK")
+
+
 def check_page_and_analytics(
     category: str,
     url: str,
@@ -206,6 +249,8 @@ def check_page_and_analytics(
     expected_id: str | bool | None,
     expected_content_group: str | None,
     default_ga_id: str | None,
+    *,
+    verify_projects_seo: bool = False,
 ) -> list[CheckResult]:
     code, location, body = _fetch_no_redirect(url, timeout, retries)
     ok = code == 200
@@ -222,6 +267,12 @@ def check_page_and_analytics(
         )
     elif not ok and expected_id is not None:
         results.append(CheckResult("analytics", url, False, f"skipped (HTTP {code})"))
+
+    if verify_projects_seo:
+        if ok:
+            results.append(check_projects_seo(url, body))
+        else:
+            results.append(CheckResult("seo", url, False, f"skipped (HTTP {code})"))
 
     return results
 
@@ -257,9 +308,9 @@ def check_robots(domain: str, timeout: float, retries: int) -> CheckResult:
     return CheckResult("seo", url, ok, detail)
 
 
-def _fetch_xml_locs(
-    url: str, expected_root_tag: str, loc_xpath: str, timeout: float, retries: int
-) -> tuple[list[str] | None, str]:
+def _fetch_xml_root(
+    url: str, expected_root_tag: str, timeout: float, retries: int
+) -> tuple[ET.Element | None, str]:
     code, location, body = _fetch_no_redirect(url, timeout, retries, max_bytes=MAX_SITEMAP_BYTES)
     if code != 200:
         return None, f"{code} ({location}) expected 200"
@@ -269,6 +320,15 @@ def _fetch_xml_locs(
         return None, f"invalid XML: {err}"
     if root.tag != f"{{{SITEMAP_NS}}}{expected_root_tag}":
         return None, f"expected root tag <{expected_root_tag}>, got {root.tag!r}"
+    return root, ""
+
+
+def _fetch_xml_locs(
+    url: str, expected_root_tag: str, loc_xpath: str, timeout: float, retries: int
+) -> tuple[list[str] | None, str]:
+    root, err = _fetch_xml_root(url, expected_root_tag, timeout, retries)
+    if root is None:
+        return None, err
     found = [el.text.strip() for el in root.findall(loc_xpath) if el.text]
     return found, ""
 
@@ -306,11 +366,15 @@ def check_urlset_sitemap(
 def check_child_sitemap(
     url: str, required_prefix: str, timeout: float, retries: int
 ) -> CheckResult:
-    found, err = _fetch_xml_locs(
-        url, "urlset", f"{{{SITEMAP_NS}}}url/{{{SITEMAP_NS}}}loc", timeout, retries
-    )
-    if found is None:
+    root, err = _fetch_xml_root(url, "urlset", timeout, retries)
+    if root is None:
         return CheckResult("seo", url, False, err)
+    url_els = root.findall(f"{{{SITEMAP_NS}}}url")
+    found = [
+        loc.text.strip()
+        for url_el in url_els
+        if (loc := url_el.find(f"{{{SITEMAP_NS}}}loc")) is not None and loc.text
+    ]
     if not found:
         return CheckResult("seo", url, False, "empty child sitemap")
     out_of_scope = sorted(u for u in found if not u.startswith(required_prefix))
@@ -320,7 +384,27 @@ def check_child_sitemap(
         )
     if required_prefix not in found:
         return CheckResult("seo", url, False, f"missing root URL {required_prefix!r}")
-    return CheckResult("seo", url, True, f"200 valid child urlset ({len(found)} URLs)")
+    invalid_lastmod: list[str] = []
+    lastmod_count = 0
+    for url_el in url_els:
+        lm_el = url_el.find(f"{{{SITEMAP_NS}}}lastmod")
+        if lm_el is None:
+            continue
+        lm_text = (lm_el.text or "").strip()
+        lastmod_count += 1
+        if not _W3C_DATETIME_RE.match(lm_text):
+            invalid_lastmod.append(lm_text)
+    if invalid_lastmod:
+        return CheckResult(
+            "seo",
+            url,
+            False,
+            f"invalid <lastmod> format (sample={invalid_lastmod[:3]})",
+        )
+    lastmod_note = f", {lastmod_count} lastmod OK" if lastmod_count else ""
+    return CheckResult(
+        "seo", url, True, f"200 valid child urlset ({len(found)} URLs{lastmod_note})"
+    )
 
 
 def run_checks(
@@ -424,6 +508,7 @@ def run_checks(
                 default_ga_id,
                 "projects",
                 default_ga_id,
+                verify_projects_seo=True,
             )
         )
         for entry in config["custom_domains"]:
