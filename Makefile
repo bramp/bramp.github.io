@@ -29,7 +29,7 @@ projects: $(OUT_DIR) sites.json $(REPOS_FILE) scripts/generate_projects_page.py
 	python3 scripts/generate_projects_page.py --sites sites.json --repos $(REPOS_FILE) --output $(OUT_DIR)/projects/index.html
 
 sitemap: $(OUT_DIR) sites.json scripts/generate_sitemap.py
-	python3 scripts/generate_sitemap.py --sites sites.json --output $(OUT_DIR)/sitemap.xml
+	python3 scripts/generate_sitemap.py --sites sites.json --output $(OUT_DIR)/sitemap.xml --projects-output $(OUT_DIR)/sitemap-projects.xml
 
 goredirects: $(OUT_DIR)
 	@mkdir -p $(EXTERNAL_REPOS_DIR) bin

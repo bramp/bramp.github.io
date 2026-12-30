@@ -15,10 +15,17 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
-from generate_sitemap import SITEMAP_NS, collect_urls
+from generate_sitemap import (
+    PROJECTS_SITEMAP_FILENAME,
+    SITEMAP_NS,
+    collect_child_sitemaps,
+    collect_project_urls,
+    collect_sitemap_index_urls,
+)
 
 USER_AGENT = "bramp.github.io-url-checker/1.0"
 MAX_BODY_BYTES = 262144
+MAX_SITEMAP_BYTES = 4 * 1024 * 1024
 _UA_RE = re.compile(r"\bUA-\d+-\d+\b")
 _GA4_RE = re.compile(r"\bG-[A-Z0-9]{6,15}\b")
 _GTM_RE = re.compile(r"\bGTM-[A-Z0-9]{5,12}\b")
@@ -41,7 +48,7 @@ class CheckResult:
 
 
 def _fetch_no_redirect(
-    url: str, timeout: float, retries: int
+    url: str, timeout: float, retries: int, *, max_bytes: int = MAX_BODY_BYTES
 ) -> tuple[int | None, str | None, str]:
     last_err = ""
     for attempt in range(retries + 1):
@@ -50,7 +57,7 @@ def _fetch_no_redirect(
         )
         try:
             with _OPENER_NO_REDIRECT.open(req, timeout=timeout) as resp:
-                body = resp.read(MAX_BODY_BYTES).decode("utf-8", errors="ignore")
+                body = resp.read(max_bytes).decode("utf-8", errors="ignore")
                 return resp.status, None, body
         except urllib.error.HTTPError as err:
             return err.code, err.headers.get("Location"), ""
@@ -250,33 +257,70 @@ def check_robots(domain: str, timeout: float, retries: int) -> CheckResult:
     return CheckResult("seo", url, ok, detail)
 
 
-def check_sitemap(
-    domain: str, expected_urls: list[str], timeout: float, retries: int
-) -> CheckResult:
-    url = f"https://{domain}/sitemap.xml"
-    code, location, body = _fetch_no_redirect(url, timeout, retries)
+def _fetch_xml_locs(
+    url: str, expected_root_tag: str, loc_xpath: str, timeout: float, retries: int
+) -> tuple[list[str] | None, str]:
+    code, location, body = _fetch_no_redirect(url, timeout, retries, max_bytes=MAX_SITEMAP_BYTES)
     if code != 200:
-        return CheckResult("seo", url, False, f"{code} ({location}) expected 200")
+        return None, f"{code} ({location}) expected 200"
     try:
         root = ET.fromstring(body)
-        found = [
-            el.text.strip()
-            for el in root.findall(f"{{{SITEMAP_NS}}}url/{{{SITEMAP_NS}}}loc")
-            if el.text
-        ]
     except ET.ParseError as err:
-        return CheckResult("seo", url, False, f"invalid XML: {err}")
+        return None, f"invalid XML: {err}"
+    if root.tag != f"{{{SITEMAP_NS}}}{expected_root_tag}":
+        return None, f"expected root tag <{expected_root_tag}>, got {root.tag!r}"
+    found = [el.text.strip() for el in root.findall(loc_xpath) if el.text]
+    return found, ""
 
+
+def check_sitemap_index(
+    url: str, expected_sitemaps: list[str], timeout: float, retries: int
+) -> CheckResult:
+    found, err = _fetch_xml_locs(
+        url, "sitemapindex", f"{{{SITEMAP_NS}}}sitemap/{{{SITEMAP_NS}}}loc", timeout, retries
+    )
+    if found is None:
+        return CheckResult("seo", url, False, err)
+    missing = sorted(set(expected_sitemaps) - set(found))
+    extra = sorted(set(found) - set(expected_sitemaps))
+    if missing or extra:
+        return CheckResult("seo", url, False, f"mismatch (missing={missing}, extra={extra})")
+    return CheckResult("seo", url, True, f"200 valid sitemapindex ({len(found)} sitemaps)")
+
+
+def check_urlset_sitemap(
+    url: str, expected_urls: list[str], timeout: float, retries: int
+) -> CheckResult:
+    found, err = _fetch_xml_locs(
+        url, "urlset", f"{{{SITEMAP_NS}}}url/{{{SITEMAP_NS}}}loc", timeout, retries
+    )
+    if found is None:
+        return CheckResult("seo", url, False, err)
     missing = sorted(set(expected_urls) - set(found))
     extra = sorted(set(found) - set(expected_urls))
     if missing or extra:
+        return CheckResult("seo", url, False, f"mismatch (missing={missing}, extra={extra})")
+    return CheckResult("seo", url, True, f"200 valid urlset ({len(found)} URLs)")
+
+
+def check_child_sitemap(
+    url: str, required_prefix: str, timeout: float, retries: int
+) -> CheckResult:
+    found, err = _fetch_xml_locs(
+        url, "urlset", f"{{{SITEMAP_NS}}}url/{{{SITEMAP_NS}}}loc", timeout, retries
+    )
+    if found is None:
+        return CheckResult("seo", url, False, err)
+    if not found:
+        return CheckResult("seo", url, False, "empty child sitemap")
+    out_of_scope = sorted(u for u in found if not u.startswith(required_prefix))
+    if out_of_scope:
         return CheckResult(
-            "seo",
-            url,
-            False,
-            f"mismatch (missing={missing}, extra={extra})",
+            "seo", url, False, f"out-of-scope URLs (sample={out_of_scope[:3]})"
         )
-    return CheckResult("seo", url, True, f"200 valid XML ({len(found)} URLs)")
+    if required_prefix not in found:
+        return CheckResult("seo", url, False, f"missing root URL {required_prefix!r}")
+    return CheckResult("seo", url, True, f"200 valid child urlset ({len(found)} URLs)")
 
 
 def run_checks(
@@ -286,7 +330,9 @@ def run_checks(
     domain: str = config["domain"]
     github_user: str = config["github_user"]
     default_ga_id: str | None = config.get("google_analytics")
-    expected_sitemap_urls = collect_urls(config)
+    expected_project_urls = collect_project_urls(config)
+    expected_index_urls = collect_sitemap_index_urls(config)
+    child_sitemaps = collect_child_sitemaps(config)
 
     tasks = []
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -388,13 +434,36 @@ def run_checks(
                 )
             )
 
-        # 6. SEO & Verification: robots.txt, sitemap.xml, keybase.txt, BingSiteAuth.xml
+        # 6. SEO & Verification: robots.txt, sitemap.xml index, child sitemaps, keybase.txt, BingSiteAuth.xml
         tasks.append(pool.submit(check_robots, domain, timeout, retries))
         tasks.append(
             pool.submit(
-                check_sitemap, domain, expected_sitemap_urls, timeout, retries
+                check_sitemap_index,
+                f"https://{domain}/sitemap.xml",
+                expected_index_urls,
+                timeout,
+                retries,
             )
         )
+        tasks.append(
+            pool.submit(
+                check_urlset_sitemap,
+                f"https://{domain}/{PROJECTS_SITEMAP_FILENAME}",
+                expected_project_urls,
+                timeout,
+                retries,
+            )
+        )
+        for repo, child_url in child_sitemaps:
+            tasks.append(
+                pool.submit(
+                    check_child_sitemap,
+                    child_url,
+                    f"https://{domain}/{repo}/",
+                    timeout,
+                    retries,
+                )
+            )
         tasks.append(pool.submit(check_keybase, domain, timeout, retries))
         tasks.append(
             pool.submit(
