@@ -76,20 +76,43 @@ def generate_projects_page(
     gtag('config', '{esc_ga_id}', {{ content_group: 'projects' }});
   </script>"""
 
+    page_title = f"Projects — {domain}"
+    page_url = f"https://{domain}/projects/"
+    page_desc = (
+        f"Directory of interactive web apps, demos, and tools by Andrew Brampton hosted on {domain}."
+    )
+    esc_domain = html.escape(domain)
+    esc_title = html.escape(page_title)
+    esc_url = html.escape(page_url, quote=True)
+    esc_desc = html.escape(page_desc, quote=True)
+
+    list_entries: list[dict[str, object]] = []
     project_cards: list[str] = []
     for site in config["pages_sites"]:
         if not site.get("list", True):
             continue
         repo = site["repo"]
+        site_title = site.get("title", repo)
+        site_url = f"https://{domain}/{repo}/"
+        site_desc = site.get("description", "")
         project_cards.append(
             _render_card(
-                title=site.get("title", repo),
-                href=f"https://{domain}/{repo}/",
+                title=site_title,
+                href=site_url,
                 display_url=f"{domain}/{repo}/",
-                description=site.get("description", ""),
+                description=site_desc,
                 repo_url=f"https://github.com/{github_user}/{repo}",
             )
         )
+        item: dict[str, object] = {
+            "@type": "ListItem",
+            "position": len(list_entries) + 1,
+            "name": site_title,
+            "url": site_url,
+        }
+        if site_desc:
+            item["description"] = site_desc
+        list_entries.append(item)
 
     subdomain_cards: list[str] = []
     for site in config["custom_domains"]:
@@ -98,21 +121,74 @@ def generate_projects_page(
         url = site["url"]
         host = urlparse(url).netloc
         repo = site.get("repo")
+        site_title = site.get("title", host)
+        site_desc = site.get("description", "")
         subdomain_cards.append(
             _render_card(
-                title=site.get("title", host),
+                title=site_title,
                 href=url,
                 display_url=host,
-                description=site.get("description", ""),
+                description=site_desc,
                 repo_url=f"https://github.com/{github_user}/{repo}" if repo else None,
             )
         )
+        item = {
+            "@type": "ListItem",
+            "position": len(list_entries) + 1,
+            "name": site_title,
+            "url": url,
+        }
+        if site_desc:
+            item["description"] = site_desc
+        list_entries.append(item)
+
+    person_id = f"https://{domain}/#person"
+    website_id = f"https://{domain}/#website"
+    webpage_id = f"{page_url}#webpage"
+    ld_data = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "Person",
+                "@id": person_id,
+                "name": "Andrew Brampton",
+                "url": f"https://blog.{domain}/",
+                "sameAs": [
+                    f"https://github.com/{github_user}",
+                    f"https://blog.{domain}/",
+                    f"https://{domain}/curriculum-vitae/",
+                ],
+            },
+            {
+                "@type": "WebSite",
+                "@id": website_id,
+                "name": domain,
+                "url": page_url,
+                "author": {"@id": person_id},
+            },
+            {
+                "@type": "CollectionPage",
+                "@id": webpage_id,
+                "url": page_url,
+                "name": page_title,
+                "description": page_desc,
+                "isPartOf": {"@id": website_id},
+                "author": {"@id": person_id},
+                "mainEntity": {
+                    "@type": "ItemList",
+                    "numberOfItems": len(list_entries),
+                    "itemListElement": list_entries,
+                },
+            },
+        ],
+    }
+    json_ld = json.dumps(ld_data, indent=2, ensure_ascii=False).replace("</", r"<\/")
 
     go_items: list[str] = []
     for pkg, web_url in _parse_go_repos(repos_path):
         esc_pkg = html.escape(f"{domain}/{pkg}")
-        esc_url = html.escape(web_url, quote=True)
-        go_items.append(f'        <li><a href="{esc_url}"><code>{esc_pkg}</code></a></li>')
+        esc_repo_url = html.escape(web_url, quote=True)
+        go_items.append(f'        <li><a href="{esc_repo_url}"><code>{esc_pkg}</code></a></li>')
 
     projects_html = "\n".join(project_cards)
     subdomains_html = "\n".join(subdomain_cards)
@@ -124,9 +200,21 @@ def generate_projects_page(
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Projects — {html.escape(domain)}</title>
-  <meta name="description" content="Directory of interactive web apps, demos, and tools by Andrew Brampton hosted on {html.escape(domain)}.">
-  <link rel="canonical" href="https://{html.escape(domain)}/projects/">{analytics_html}
+  <title>{esc_title}</title>
+  <meta name="description" content="{esc_desc}">
+  <link rel="canonical" href="{esc_url}">
+  <link rel="icon" href="/favicon.ico">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{esc_domain}">
+  <meta property="og:title" content="{esc_title}">
+  <meta property="og:description" content="{esc_desc}">
+  <meta property="og:url" content="{esc_url}">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="{esc_title}">
+  <meta name="twitter:description" content="{esc_desc}">
+  <script type="application/ld+json">
+{json_ld}
+  </script>{analytics_html}
   <style>
     :root {{
       --bg-light: #f8fafc;

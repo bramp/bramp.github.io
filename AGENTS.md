@@ -42,12 +42,58 @@ Every project site hosted under `https://bramp.net/<repo>/` must include the can
   - String (e.g. `"analytics": "GTM-KJXQ9QT5"` or `"analytics": "G-X224MX2W0K"`): expects that specific GA4 or GTM tag (no `content_group` requirement unless it matches the default ID) and still rejects any legacy `UA-*` tags.
   - Boolean `false` (`"analytics": false`): intentionally exempt (e.g. generated Javadocs or historical archives).
 
+## SEO & Sitemap Requirements
+
+### Two-Tier Sitemap Ownership
+
+`bramp.github.io` is a lightweight registry and `<sitemapindex>`. It must **not** track other repositories' internal subpages (`extra_paths` is legacy and discouraged) or `<lastmod>` timestamps:
+
+- **Multi-page `bramp.net/<repo>/` sites & standalone custom-domain sites**: Own and generate their own `sitemap.xml` with accurate per-URL `<lastmod>` timestamps in W3C Datetime format (`YYYY-MM-DD` or ISO-8601 with timezone offset, derived from git commit history or release/build date — never stamp `now()` on unchanged pages). Omit `<priority>` and `<changefreq>` (Google ignores them).
+  - Register multi-page `bramp.net/<repo>/` child sitemaps in [`sites.json`](sites.json) via `"sitemap_path": "sitemap.xml"`.
+  - Standalone custom domains (e.g. `blog.bramp.net`, `dig.bramp.net`, `legocard.bramp.net`, `grid.bramp.net`) must serve their own `robots.txt` advertising `Sitemap: https://<domain>/sitemap.xml`.
+- **Single-page `bramp.net/<repo>/` sites & archived repos**: Stay listed in `bramp.net/sitemap-projects.xml` without a 1-URL child sitemap or artificial `<lastmod>` dates (HTTP `Last-Modified` handles freshness).
+- **Excluded from sitemaps**: Go vanity import redirect pages (`/<go-module>/`, which redirect and canonicalize to GitHub), `noindex` sites (e.g. `golu.bramp.net`), and excluded archives (`rocsoc.org`).
+- **Same-host rule**: Keep `https://bramp.net/sitemap.xml` strictly scoped to `https://bramp.net/*` URLs for cross-engine (Google + Bing) compatibility.
+
+### On-Page SEO Baseline
+
+Every active `bramp.net/<repo>/` site should include a clean `<head>` metadata baseline:
+
+```html
+<title><Page Title></title>
+<meta name="description" content="<Concise 1-sentence description>">
+<link rel="canonical" href="https://bramp.net/<repo>/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="<Page Title>">
+<meta property="og:description" content="<Concise 1-sentence description>">
+<meta property="og:url" content="https://bramp.net/<repo>/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="<Page Title>">
+<meta name="twitter:description" content="<Concise 1-sentence description>">
+```
+
+- Set `og:image` (and `twitter:card` to `summary_large_image`) when the site has a dedicated preview image.
+- Use per-page canonical URLs and `og:url` values on multi-page sites.
+- Include JSON-LD structured data (`<script type="application/ld+json">`) on content-rich sites, directories, and profile pages (escaping `</` as `<\/`).
+- **Placement by stack**:
+  - **Static HTML**: Directly inside `<head>`.
+  - **Flutter Web**: Inside `<head>` of `web/index.html` (or `example/web/index.html`).
+  - **Vite / Trunk / SPA / Astro**: Inside `<head>` of the root `index.html` or shared layout component.
+  - **Godot 4 Web Export**: Set `html/head_include` in `export_presets.cfg` using `\n` line breaks and escaped quotes (`\"`).
+  - **Generated Javadocs (CI)**: Generate `sitemap.xml` (with release commit `<lastmod>`) in the Pages deploy workflow alongside the GA4 injection step.
+
+### HTTPS Enforcement
+
+- Enable GitHub Pages **Enforce HTTPS** (`https_enforced: true`) on every repository and Cloudflare **Always Use HTTPS** on apex/custom domains so plain `http://` redirects `301` → `https://` rather than serving duplicate `200 OK` pages (and to eliminate double redirect hops from `bramp.github.io/<repo>/`).
+
 ## New `bramp.net/<repo>/` Site Checklist
 
-1. Add the canonical GA4 snippet (`G-8L223FGX0D`, `content_group: '<repo>'`) to the project's web entrypoint `<head>`.
-2. Register the repo under `pages_sites` in [`sites.json`](sites.json) with `repo`, `title`, `description`, `sitemap`, `list`, and optional `extra_paths` or `analytics`.
-3. Run `make projects sitemap` (or `make all`) to confirm `/projects/` and `sitemap.xml` regenerate cleanly.
-4. After deploying the project site and pushing changes here, run `make test` to verify HTTP 200, the `bramp.github.io/<repo>/` 301 redirect, `sitemap.xml`, and live GA4 tag presence.
+1. Add the canonical GA4 snippet (`G-8L223FGX0D`, `content_group: '<repo>'`) and on-page SEO baseline (`<title>`, `<meta name="description">`, `<link rel="canonical">`, Open Graph, Twitter Card) to the project's web entrypoint `<head>`.
+2. For multi-page sites, generate `sitemap.xml` (with accurate W3C Datetime `<lastmod>` values) in the project repo itself instead of hardcoding `extra_paths` in [`sites.json`](sites.json).
+3. Enable GitHub Pages **Enforce HTTPS** on the repository.
+4. Register the repo under `pages_sites` in [`sites.json`](sites.json) with `repo`, `title`, `description`, `sitemap`, `list`, and optional `sitemap_path` or `analytics`.
+5. Run `make projects sitemap` (or `make all`) and `make test-ci` to confirm `/projects/`, `sitemap.xml`, and SEO validation pass cleanly.
+6. After deploying the project site and pushing changes here, run `make test` to verify HTTP 200, the `bramp.github.io/<repo>/` 301 redirect, `sitemap.xml` (including child `<lastmod>` format), `/projects/` SEO tags, and live GA4 tag presence.
 
 ## Key Commands
 
